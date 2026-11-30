@@ -5,14 +5,14 @@ const KEY = {
 };
 
 export function getMood(){
-  return localStorage.getItem(KEY.mood) || "violet";
+  try {return localStorage.getItem(KEY.mood) || "violet";} catch {return "violet";}
 }
 export function setMood(v){
-  localStorage.setItem(KEY.mood, v);
+  try {localStorage.setItem(KEY.mood, v);} catch {}
 }
 
 export function loadDraft(){
-  try { return JSON.parse(localStorage.getItem(KEY.drafts) || "{}"); }
+  try { return JSON.parse(localStorage.getItem(KEY.drafts) || "{}") || {}; }
   catch { return {}; }
 }
 export function saveDraft(draft){
@@ -21,7 +21,7 @@ export function saveDraft(draft){
 
 /** NEW: user poems library **/
 export function loadUserPoems(){
-  try { return JSON.parse(localStorage.getItem("veejay.userPoems") || "[]"); }
+  try { const value=JSON.parse(localStorage.getItem(KEY.userPoems) || "[]"); return Array.isArray(value)?value:[]; }
   catch { return []; }
 }
 export function saveUserPoems(poems){
