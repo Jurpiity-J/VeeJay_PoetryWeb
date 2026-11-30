@@ -1,12 +1,14 @@
 // /js/pages/poem.js
 import { poems as seedPoems } from "../poems.data.js";
 import { loadUserPoems } from "../store.js";
+import { exportPoem } from "../export.js";
 import { el, toast } from "../ui.js";
 
 export default async function Poem({ query }) {
   // Combine user-submitted poems + built-in poems
   const poems = [...loadUserPoems(), ...seedPoems];
-  const p = poems.find(x => x.id === query.id) || poems[0];
+  const p = poems.find(x => x.id === query.id) ;
+  if (!p) return el("section", {class:"reader"}, [el("h1",{text:"Poem not found"}),el("a",{href:"#/library",text:"Return to archive"})]);
 
   // --- Read Mode helpers ---
   const root = document.documentElement;
@@ -90,21 +92,16 @@ export default async function Poem({ query }) {
   readModeBtn.addEventListener("click", toggleReadMode);
 
   copyBtn.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(`${p.title}\n\n${p.content}`);
-    toast("Copied.");
+    try { await navigator.clipboard.writeText(`${p.title}\n\n${p.content}`); toast("Copied."); } catch { toast("Clipboard unavailable."); }
   });
 
   exportBtn.addEventListener("click", async () => {
-    if (!window.html2canvas) return toast("Export tool not loaded.");
+
 
     // Ensure correct format + fit before export
     applyFormat();
-    fitTextToFrame();
 
-    const canvas = await window.html2canvas(exportArea, {
-      backgroundColor: null,
-      scale: 2
-    });
+    await exportPoem(p.title,p.content,formatSelect.value); return;
 
     const safeTitle = (p.title || "poem")
       .toLowerCase()
@@ -133,21 +130,19 @@ export default async function Poem({ query }) {
   });
 
   // --- Page layout ---
-  const node = el("section", { class: "card" }, [
+  const node = el("section", { class: "card reader" }, [
     el("div", { class: "hd" }, [
       el("div", { class: "metaRow" }, [
         el("span", { class: "pill", text: p.date || "—" }),
         ...(p.tags || []).map(t => el("span", { class: "pill", text: t }))
       ]),
-      el("h2", { class: "poemTitle", text: p.title }),
-      el("p", { class: "sub", text: "Reading view — toggle Read Mode for a distraction-free experience." })
+      el("h1", { class: "poemTitle", text: p.title }),
+      el("div", {class:"edition",text:"VEEJAY / POETRY"})
     ]),
 
     el("div", { class: "bd" }, [
-      el("div", { class: "label", text: "Export Format" }),
-      formatSelect,
-      el("div", { style: "height:12px" }),
-      exportArea
+      poemText,
+      el("label", {class:"label",for:"formatSelect",text:"Image format"}), formatSelect
     ]),
 
     el("div", { class: "ft" }, [
