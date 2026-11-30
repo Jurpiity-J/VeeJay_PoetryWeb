@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VeeJay Home of Poetry — Dark Theme</title>
-  <meta name="description" content="A dark, cinematic poetry theme with a library, editor, and export-to-image." />
+  <title>VeeJay — Home of Poetry</title>
+  <meta name="description" content="An independent poetry journal, archive and private writing studio." />
   <link rel="stylesheet" href="./css/style.css" />
 
   <!-- Export to image tool (CDN) -->
@@ -35,18 +35,19 @@
       <a href="#/collections" data-nav>Collections</a>
     </nav>
 
-    <button class="btn ghost" id="themeToggle" title="Toggle mood">
+    <button class="btn ghost" id="themeToggle" aria-label="Switch reading theme" title="Switch reading theme">
       <span class="icon">◐</span>
-      <span class="hideSm">Mood</span>
+      <span class="hideSm">Theme</span>
     </button>
   </header>
 
+  <a class="skip-link" href="#app">Skip to content</a>
   <main class="shell">
-    <div id="app" class="app"></div>
+    <div id="app" class="app" tabindex="-1"></div>
   </main>
 
   <footer class="footer">
-    <div>Built locally → deployed on GitHub Pages.</div>
+    <div>VeeJay / Independent poetry</div>
     <div class="muted">© <span id="year"></span> Velaphi7</div>
   </footer>
 
