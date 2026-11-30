@@ -48,42 +48,7 @@ export default async function Poem({ query }) {
   ].forEach(([v, t]) => formatSelect.appendChild(el("option", { value: v, text: t })));
   formatSelect.value = "portrait";
 
-  // --- Export area (resizable exportCard) ---
-  const poemText = el("div", { class: "poemText", id: "poemText", text: p.content });
-
-  const exportArea = el("div", {
-    class: `exportCard ${formatSelect.value}`,
-    id: "exportArea"
-  }, [
-    el("div", { class: "pill", text: "VeeJay Poetry • #VeeJayy" }),
-    el("hr", { class: "sep" }),
-    el("h2", { class: "poemTitle", id: "poemTitle", text: p.title }),
-    el("div", { style: "height:10px" }),
-    poemText
-  ]);
-
-  function applyFormat() {
-    exportArea.classList.remove("square", "portrait", "story");
-    exportArea.classList.add(formatSelect.value);
-  }
-
-  // Auto-fit font for export frame
-  function fitTextToFrame() {
-    poemText.style.fontSize = "22px";
-
-    const paddingAllowance = 240; // room for pill + title + padding
-    const maxLoops = 45;
-    let loops = 0;
-
-    while (poemText.scrollHeight > (exportArea.clientHeight - paddingAllowance) && loops < maxLoops) {
-      const current = parseFloat(getComputedStyle(poemText).fontSize);
-      const next = Math.max(12, current - 1);
-      poemText.style.fontSize = next + "px";
-      loops++;
-      if (next === 12) break;
-    }
-  }
-
+  const poemText = el("div", {class:"poemText",text:p.content});
   // --- Buttons ---
   const exportBtn = el("button", { class: "btn primary", id: "exportBtn", text: "Export as Image" });
   const copyBtn = el("button", { class: "btn ghost", id: "copyBtn", text: "Copy Text" });
@@ -99,34 +64,21 @@ export default async function Poem({ query }) {
 
 
     // Ensure correct format + fit before export
-    applyFormat();
 
-    await exportPoem(p.title,p.content,formatSelect.value); return;
 
-    const safeTitle = (p.title || "poem")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 50);
-
-    const link = document.createElement("a");
-    link.download = `${safeTitle || "poem"}-${formatSelect.value}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-
-    toast("Exported PNG.");
+    await exportPoem(p.title,p.content,formatSelect.value);
   });
 
   formatSelect.addEventListener("change", () => {
-    applyFormat();
-    fitTextToFrame();
+
+
     toast(`Format: ${formatSelect.value}`);
   });
 
   // Initial fit after paint
   requestAnimationFrame(() => {
-    applyFormat();
-    fitTextToFrame();
+
+
   });
 
   // --- Page layout ---
