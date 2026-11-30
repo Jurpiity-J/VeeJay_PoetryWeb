@@ -6,7 +6,7 @@ import { el, toast } from "../ui.js";
 
 export default async function Poem({ query }) {
   // Combine user-submitted poems + built-in poems
-  const poems = [...loadUserPoems(), ...seedPoems];
+  const poems = [...loadUserPoems(), ...seedPoems.filter(p=>p.content?.trim() && p.content.trim()!=="...")];
   const p = poems.find(x => x.id === query.id) ;
   if (!p) return el("section", {class:"reader"}, [el("h1",{text:"Poem not found"}),el("a",{href:"#/library",text:"Return to archive"})]);
 
@@ -81,6 +81,11 @@ export default async function Poem({ query }) {
 
   });
 
+  const isPublic=seedPoems.some(x=>x.id===p.id);
+  const bookmark=el("button",{class:"btn",text:"Save to reading list"});
+  function saved(){try{return JSON.parse(localStorage.getItem("veejay.readingList")||"[]")}catch{return []}}
+  function sync(){bookmark.textContent=saved().includes(p.id)?"Remove from reading list":"Save to reading list";bookmark.setAttribute("aria-pressed",String(saved().includes(p.id)));}
+  bookmark.addEventListener("click",()=>{try{const ids=saved();localStorage.setItem("veejay.readingList",JSON.stringify(ids.includes(p.id)?ids.filter(id=>id!==p.id):[...ids,p.id]));sync()}catch{toast("Reading list unavailable.")}});sync();
   // --- Page layout ---
   const node = el("section", { class: "card reader" }, [
     el("div", { class: "hd" }, [
@@ -101,7 +106,7 @@ export default async function Poem({ query }) {
       readModeBtn,
       exportBtn,
       el("a", { class: "btn", href: "#/library", text: "Back to Library" }),
-      copyBtn
+      copyBtn, ...(isPublic?[bookmark]:[])
     ])
   ]);
 
