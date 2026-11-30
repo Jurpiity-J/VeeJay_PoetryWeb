@@ -1,73 +1,19 @@
-# Veejay_PoetryWeb 🖤📖
+# VeeJay — Independent poetry journal
 
-**Veejay_PoetryWeb** is a dark, cinematic poetry web experience — part digital journal, part gallery, part creative tool.  
-It is designed for writers who think deeply, feel intensely, and want their words to live beyond plain text.
+A reader-first literary archive and private writing studio, built with native HTML, CSS and JavaScript for GitHub Pages.
 
-This project is built with ** HTML, CSS, and JavaScript**, deployed via **GitHub Pages**, and developed locally using VS Code.
+## Run locally
+Serve the repository with `python -m http.server 8000` and open http://localhost:8000. ES modules require HTTP rather than opening index.html directly.
 
+## Publishing
+Edit js/poems.data.js to publish an approved poem with a unique id, title, date, collection, tags and full content. Placeholder entries are hidden. Never put private drafts into this public file without approval.
 
-## ✨ Features
+## Private studio
+Drafts, saved private poems, theme preferences and reading lists use browser localStorage. They are not synchronized or publicly published. Download text backups before clearing browser data. PNG export uses native canvas in square, portrait and story dimensions.
 
-- 📝 **Poetry Editor**
-  - Live preview while writing
-  - Auto-saving drafts (local browser storage)
-  - Submit poems to a personal library (device-based)
-
-- 📚 **Poetry Library**
-  - Displays submitted poems + built-in seed poems
-  - Search by title or content
-  - Filter by tags
-
-- 🖼️ **Export as Image**
-  - Social-media–ready formats:
-    - Square (1:1)
-    - Portrait (4:5)
-    - Story (9:16)
-  - Smart auto-fit font sizing (adapts to poem length)
-  - One-click PNG export
-
-- 🎨 **Dark Cinematic Theme**
-  - Mood toggle
-  - Grain, gradients, and minimalist UI
-  - Reader-first, distraction-free design
-
----
-
-## 🧠 Philosophy
-
-This project is **open to ideas, not control**.
-
-People are welcome to:
-- View the code
-- Fork the repository
-- Suggest improvements
-- Open issues or pull requests
-
-However:
-
-> **All final creative and technical decisions remain with the project owner.**
-
-This is a curated space — not a free-for-all.
-
----
-
-## 🔒 Data & Storage Notes
-
-- Poems are stored using **localStorage**
-- Submissions are saved **per device/browser**
-- There is **no backend** (by design)
-
-This keeps the project:
-- Lightweight
-- Private
-- Easy to deploy on GitHub Pages
-
-Future versions may introduce optional cloud storage.
-
----
-
-## 🚀 Running Locally
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/YOUR-USERNAME/Veejay_PoetryWeb.git
+## Release checks
+- Open every route on desktop and mobile; check keyboard navigation and both themes.
+- Save a draft, reload, save privately, and confirm it appears in the private archive only.
+- Publish an approved test poem locally; verify search, sorting, collections, bookmarks and random discovery.
+- Export all three PNG sizes; verify line breaks and long-poem handling.
+- Check browser console and GitHub Pages deployment before merging.
