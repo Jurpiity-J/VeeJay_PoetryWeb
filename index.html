@@ -1,54 +1,49 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VeeJay — Home of Poetry</title>
-  <meta name="description" content="An independent poetry journal, archive and private writing studio." />
-  <link rel="stylesheet" href="./css/style.css" />
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="VeeJay is an independent poetry journal with a reading archive and a private writing studio.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="VeeJay — Independent poetry journal">
+  <meta property="og:description" content="An independent poetry journal and private writing studio.">
+  <meta property="og:image" content="https://jurpiity-j.github.io/VeeJay_PoetryWeb/assets/calla-cover.webp">
+  <title>VeeJay — Independent poetry journal</title>
+  <link rel="icon" href="./assets/favicon.png">
+  <link rel="preload" href="./assets/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./css/style.css">
   <script type="module" src="./js/app.js"></script>
 </head>
 
 <body>
-  <div class="bg">
-    <div class="grain"></div>
-    <div class="orbs">
-      <span class="orb o1"></span>
-      <span class="orb o2"></span>
-      <span class="orb o3"></span>
-    </div>
-  </div>
-
+  <button class="skip-link btn" id="skipContent" type="button">Skip to content</button>
   <header class="topbar">
-    <a class="brand" href="#/">
-      <span class="brandMark">V7</span>
-      <span class="brandText">VeeJay Home of Poetry</span>
-    </a>
-
-    <nav class="nav">
-      <a href="#/" data-nav>Home</a>
-      <a href="#/library" data-nav>Archive</a>
-      <a href="#/editor" data-nav>Studio</a>
-      <a href="#/collections" data-nav>Collections</a>
-    </nav>
-
-    <button class="btn ghost" id="themeToggle" aria-label="Switch reading theme" title="Switch reading theme">
-      <span class="icon">◐</span>
-      <span class="hideSm">Theme</span>
-    </button>
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#/" aria-label="VeeJay home">VeeJay<span aria-hidden="true">.</span></a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#/" data-nav>Home</a>
+        <a href="#/library" data-nav>Archive</a>
+        <a href="#/collections" data-nav>Collections</a>
+        <a href="#/editor" data-nav>Studio</a>
+      </nav>
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Night theme" aria-pressed="false">
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span aria-hidden="true">Night</span>
+      </button>
+    </div>
   </header>
 
-  <button class="skip-link" id="skipContent">Skip to content</button>
-  <main class="shell">
-    <div id="app" class="app" tabindex="-1"></div>
+  <main class="wrap shell" id="app">
+    <noscript><p>Enable JavaScript to open the archive and writing studio.</p></noscript>
   </main>
 
-  <footer class="footer">
-    <div>VeeJay / Independent poetry</div>
-    <div class="muted">© <span id="year"></span> Velaphi7</div>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="#/" aria-label="VeeJay home">VeeJay<span aria-hidden="true">.</span></a>
+      <small>© <span id="year"></span> Velaphi7</small>
+    </div>
   </footer>
 
-  <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast" class="toast" role="status" aria-atomic="true"></div>
 </body>
 </html>

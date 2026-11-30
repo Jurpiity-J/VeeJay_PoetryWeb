@@ -1,123 +1,108 @@
-// /js/pages/poem.js
-import { poems as seedPoems } from "../poems.data.js";
-import { loadUserPoems } from "../store.js";
-import { exportPoem } from "../export.js";
-import { el, toast } from "../ui.js";
+import { downloadPoemText, exportPoem, imageFormatSelect } from "../export.js";
+import { getAllPoems, getPoemTags, normalizeCollectionName } from "../poems.repo.js";
+import { loadReadingList, loadUserPoems, toggleReadingList } from "../store.js";
+import { el, emptyState, field, link, toast } from "../ui.js";
 
-export default async function Poem({ query }) {
-  // Combine user-submitted poems + built-in poems
-  const poems = [...loadUserPoems(), ...seedPoems.filter(p=>p.content?.trim() && p.content.trim()!=="...")];
-  const p = poems.find(x => x.id === query.id) ;
-  if (!p) return el("section", {class:"reader"}, [el("h1",{text:"Poem not found"}),el("a",{href:"#/library",text:"Return to archive"})]);
+export default function Poem({ query }) {
+  const published = query.scope === "private" ? undefined : getAllPoems().find(entry => entry.id === query.id);
+  const poem = published || loadUserPoems().find(entry => entry.id === query.id);
+  const archive = published ? "#/library" : "#/library?scope=private";
 
-  // --- Read Mode helpers ---
-  const root = document.documentElement;
+  if (!poem) {
+    const back = query.scope === "private" ? archive : "#/library";
+    return el("section", { class: "page" }, [
+      el("h1", { class: "display-title", text: "Poem not found" }),
+      emptyState("This poem is unavailable at this address.", "Return to the archive", back)
+    ]);
+  }
 
-  function setReadMode(on) {
-    root.classList.toggle("readmode", !!on);
-    // Update button label (if exists)
-    if (readModeBtn) {
-      readModeBtn.textContent = on ? "Exit Read Mode" : "Read Mode";
+  const previous = /^#\/(?:library|collection)(?:\?|$)/.test(query.from || "") ? query.from : archive;
+  const back = link(previous.startsWith("#/collection?") ? "Back to collection" : "Back to archive",
+    previous, "text-link back-link");
+  const title = el("h1", { class: "display-title", text: poem.title });
+  const collectionName = normalizeCollectionName(poem.collection);
+  const collection = published
+    ? link(collectionName, "#/collection?" + new URLSearchParams({ name: collectionName }))
+    : el("span", { text: "Private poem · " + collectionName });
+  const metadata = [collection];
+  if (poem.date) metadata.push(el("time", { datetime: poem.date, text: poem.date }));
+
+  const tags = getPoemTags(poem);
+  const poemText = el("div", { class: "poem-text", text: poem.content, dir: "auto" });
+  const mode = el("button", { class: "btn", type: "button", text: "Focus mode", "aria-pressed": "false" });
+  const format = imageFormatSelect(poem.format);
+
+  const copy = el("button", { class: "text-link", type: "button", text: "Copy text", async onclick() {
+    try {
+      await navigator.clipboard.writeText(poem.title + "\n\n" + poem.content);
+      toast("Poem copied.");
+    } catch {
+      toast("Clipboard unavailable. Use Download text to keep a copy.");
     }
-  }
-
-  function isReadMode() {
-    return root.classList.contains("readmode");
-  }
-
-  function toggleReadMode() {
-    setReadMode(!isReadMode());
-    toast(isReadMode() ? "Read Mode: ON" : "Read Mode: OFF");
-  }
-
-  // Exit read mode on Escape
-  function onKeyDown(e) {
-    if (e.key === "Escape" && isReadMode()) {
-      setReadMode(false);
-      toast("Read Mode: OFF");
+  } });
+  const download = el("button", {
+    class: "text-link", type: "button", text: "Download text",
+    onclick: () => downloadPoemText(poem.title, poem.content)
+  });
+  const image = el("button", {
+    class: "btn", type: "button", text: "Download PNG", async onclick() {
+      image.disabled = true;
+      await exportPoem(poem.title, poem.content, format.value);
+      image.disabled = false;
     }
+  });
+
+  const actions = [copy, download];
+  if (published) {
+    const bookmark = el("button", { class: "text-link", type: "button", text: "Save to reading list" });
+    function updateBookmark(saved) {
+      bookmark.setAttribute("aria-pressed", String(saved));
+      bookmark.textContent = saved ? "Remove from reading list" : "Save to reading list";
+    }
+    updateBookmark(loadReadingList().includes(poem.id));
+    bookmark.addEventListener("click", () => {
+      try {
+        const saved = toggleReadingList(poem.id);
+        updateBookmark(saved);
+        toast(saved ? "Saved to your reading list." : "Removed from your reading list.");
+      } catch {
+        toast("The reading list is unavailable.");
+      }
+    });
+    actions.unshift(bookmark);
+  } else {
+    actions.unshift(link("Edit poem", "#/editor?" + new URLSearchParams({ id: poem.id })));
   }
-  window.addEventListener("keydown", onKeyDown);
 
-  // --- Format selector (same as editor) ---
-  const formatSelect = el("select", { class: "input", id: "formatSelect" }, []);
-  [
-    ["portrait", "Portrait 4:5 (1080×1350)"],
-    ["square", "Square 1:1 (1080×1080)"],
-    ["story", "Story 9:16 (1080×1920)"]
-  ].forEach(([v, t]) => formatSelect.appendChild(el("option", { value: v, text: t })));
-  formatSelect.value = "portrait";
-
-  const poemText = el("div", {class:"poemText",text:p.content});
-  // --- Buttons ---
-  const exportBtn = el("button", { class: "btn primary", id: "exportBtn", text: "Export as Image" });
-  const copyBtn = el("button", { class: "btn ghost", id: "copyBtn", text: "Copy Text" });
-  const readModeBtn = el("button", { class: "btn", id: "readModeBtn", text: "Read Mode" });
-
-  readModeBtn.addEventListener("click", toggleReadMode);
-
-  copyBtn.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(`${p.title}\n\n${p.content}`); toast("Copied."); } catch { toast("Clipboard unavailable."); }
-  });
-
-  exportBtn.addEventListener("click", async () => {
-
-
-    // Ensure correct format + fit before export
-
-
-    await exportPoem(p.title,p.content,formatSelect.value);
-  });
-
-  formatSelect.addEventListener("change", () => {
-
-
-    toast(`Format: ${formatSelect.value}`);
-  });
-
-  // Initial fit after paint
-  requestAnimationFrame(() => {
-
-
-  });
-
-  const isPublic=seedPoems.some(x=>x.id===p.id);
-  const bookmark=el("button",{class:"btn",text:"Save to reading list"});
-  function saved(){try{return JSON.parse(localStorage.getItem("veejay.readingList")||"[]")}catch{return []}}
-  function sync(){bookmark.textContent=saved().includes(p.id)?"Remove from reading list":"Save to reading list";bookmark.setAttribute("aria-pressed",String(saved().includes(p.id)));}
-  bookmark.addEventListener("click",()=>{try{const ids=saved();localStorage.setItem("veejay.readingList",JSON.stringify(ids.includes(p.id)?ids.filter(id=>id!==p.id):[...ids,p.id]));sync()}catch{toast("Reading list unavailable.")}});sync();
-  // --- Page layout ---
-  const node = el("section", { class: "card reader" }, [
-    el("div", { class: "hd" }, [
-      el("div", { class: "metaRow" }, [
-        el("span", { class: "pill", text: p.date || "—" }),
-        ...(p.tags || []).map(t => el("span", { class: "pill", text: t }))
-      ]),
-      el("h1", { class: "poemTitle", text: p.title }),
-      el("div", {class:"edition",text:"VEEJAY / POETRY"})
+  const reader = el("article", { class: "page reader" }, [
+    el("div", { class: "reader-top" }, [back, mode]),
+    el("header", { class: "reader-header" }, [
+      el("div", { class: "entry-meta reader-meta" }, metadata),
+      title,
+      ...(tags.length ? [el("ul", { class: "reader-tags", "aria-label": "Themes" },
+        tags.map(tag => el("li", {}, [published
+          ? el("a", { href: "#/library?" + new URLSearchParams({ tag }), text: tag })
+          : el("span", { text: tag })])))] : [])
     ]),
-
-    el("div", { class: "bd" }, [
-      poemText,
-      el("label", {class:"label",for:"formatSelect",text:"Image format"}), formatSelect
-    ]),
-
-    el("div", { class: "ft" }, [
-      readModeBtn,
-      exportBtn,
-      el("a", { class: "btn", href: "#/library", text: "Back to Library" }),
-      copyBtn, ...(isPublic?[bookmark]:[])
+    poemText,
+    el("div", { class: "reader-tools" }, [
+      el("div", { class: "reader-actions" }, actions),
+      el("div", { class: "preview-tools" }, [field("Image format", format), image])
     ])
   ]);
 
-  // Cleanup: when leaving this page, remove listeners + exit read mode
-  // (Because router swaps DOM, we do a simple hashchange cleanup)
-  const onLeave = () => {
-    window.removeEventListener("keydown", onKeyDown);
-    setReadMode(false);
-    window.removeEventListener("hashchange", onLeave);
-  };
-  window.addEventListener("hashchange", onLeave);
+  function setFocusMode(enabled) {
+    reader.classList.toggle("is-focused", enabled);
+    mode.setAttribute("aria-pressed", String(enabled));
+    mode.textContent = enabled ? "Exit focus mode" : "Focus mode";
+  }
 
-  return node;
+  mode.addEventListener("click", () => setFocusMode(!reader.classList.contains("is-focused")));
+  reader.addEventListener("keydown", event => {
+    if (event.key === "Escape" && reader.classList.contains("is-focused")) {
+      setFocusMode(false);
+      mode.focus();
+    }
+  });
+  return reader;
 }

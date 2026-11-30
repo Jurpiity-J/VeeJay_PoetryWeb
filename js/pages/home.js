@@ -1,18 +1,50 @@
-import { el, excerpt } from "../ui.js";
-import { poems as entries } from "../poems.data.js";
-export default function Home(){
- const poems=entries.filter(p=>p.content?.trim() && p.content.trim()!=="...");
- const featured=poems[0];
- const link=(p)=>el("a",{class:"item",href:"#/poem?id="+encodeURIComponent(p.id)},[
- el("div",{class:"pill",text:p.collection||"Poetry"}),el("h3",{text:p.title}),el("p",{text:excerpt(p.content,160)}),el("span",{class:"read-link",text:"Read poem →"})]);
- return el("section",{class:"editorial"},[
- el("div",{class:"edition",text:"VEEJAY / INDEPENDENT POETRY JOURNAL"}),
- el("div",{class:"hero"},[
- el("div",{class:"hero-copy"},[el("h1",{text:"Between the words."}),el("p",{class:"sub",text:"A home for poetry, reflection and the things left unsaid."}),el("a",{class:"btn primary",href:"#/library",text:"Explore the archive →"})]),
- el("div",{class:"cover"},[el("span",{class:"edition",text:"FROM THE ARCHIVE"}),el("h2",{text:featured?featured.title:"The unwritten page"}),el("p",{text:featured?excerpt(featured.content,220):"The archive is being prepared for its first publication."}),el("a",{href:featured?"#/poem?id="+encodeURIComponent(featured.id):"#/library",text:featured?"Continue reading →":"Visit the archive →"})])]),
- el("div",{class:"section-heading"},[el("h2",{text:"Selected poems"}),el("a",{href:"#/library",text:"View all →"})]),
- el("div",{class:"list"},poems.length?poems.slice(0,4).map(link):[el("p",{class:"sub",text:"New work will appear here when published."})]),
- el("div",{class:"section-heading"},[el("h2",{text:"Find your own words."}),el("a",{href:"#/editor",text:"Open writing studio →"})]),
- el("p",{class:"sub",text:"A private writing space. Drafts and saved poems stay in this browser."})
- ]);
+import { el, link } from "../ui.js";
+import { compareNewest, getAllPoems, poemEntry, poemHref } from "../poems.repo.js";
+
+export default function Home() {
+  const poems = getAllPoems().sort(compareNewest);
+  const [featured, ...others] = poems;
+  const archive = featured
+    ? el("div", { class: "entry-list" }, [featured, ...others.slice(0, 2)].map(poem => poemEntry(poem, {}, "h3")))
+    : el("p", { class: "section-copy", text: "Published poems will appear here as they’re released." });
+
+  return el("div", { class: "home" }, [
+    el("section", { class: "hero", "aria-labelledby": "home-title" }, [
+      el("div", { class: "hero-copy" }, [
+        el("p", { class: "eyebrow hero-eyebrow", text: "An independent poetry journal" }),
+        el("h1", { id: "home-title", class: "hero-title" }, [
+          document.createTextNode("Between "),
+          el("em", { text: "the words." })
+        ]),
+        el("p", { class: "hero-deck", text: "A home for poetry, reflection and the things left unsaid." }),
+        featured
+          ? link(`Read ${featured.title}`, poemHref(featured.id), "btn primary")
+          : link("Explore the archive", "#/library", "btn primary")
+      ]),
+      el("img", {
+        class: "cover-image",
+        src: "./assets/calla-cover.webp",
+        srcset: "./assets/calla-cover-small.webp 720w, ./assets/calla-cover.webp 1440w",
+        sizes: "(max-width: 760px) 90vw, (max-width: 1360px) 52vw, 690px",
+        width: 1440,
+        height: 1080,
+        alt: "A white calla lily unfolding against a dark background",
+        fetchpriority: "high"
+      })
+    ]),
+    el("div", { class: "home-desk" }, [
+      el("section", { class: "home-archive", "aria-labelledby": "home-archive-title" }, [
+        el("div", { class: "section-heading" }, [
+          el("h2", { id: "home-archive-title", text: "From the archive" }),
+          link("Browse all", "#/library")
+        ]),
+        archive
+      ]),
+      el("section", { class: "home-studio", "aria-labelledby": "home-studio-title" }, [
+        el("h2", { id: "home-studio-title", text: "Writing studio" }),
+        el("p", { class: "section-copy", text: "A private place to draft, revise and keep your poems on this device." }),
+        link("Open studio", "#/editor")
+      ])
+    ])
+  ]);
 }

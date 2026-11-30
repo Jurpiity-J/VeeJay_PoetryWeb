@@ -4,52 +4,43 @@ import Poem from "./pages/poem.js";
 import Editor from "./pages/editor.js";
 import Collections from "./pages/collections.js";
 import Collection from "./pages/collection.js";
+import { el, emptyState } from "./ui.js";
 
-const routes = {
-  "#/": Home,
-  "#/library": Library,
-  "#/poem": Poem,
-  "#/editor": Editor,
-
-  // NEW
-  "#/collections": Collections,
-  "#/collection": Collection, // expects ?name=
-};
-
-let mountEl = null;
-let onRouteCb = null;
-
-export function navigate(hash) {
-  location.hash = hash;
-}
-
-function parseQuery(qs) {
-  return Object.fromEntries(new URLSearchParams(qs || ""));
-}
-
-function current() {
-  const raw = location.hash || "#/";
-  const [path, qs] = raw.split("?");
-  return { path, query: parseQuery(qs) };
-}
+const routes = new Map([
+  ["#/", Home],
+  ["#/library", Library],
+  ["#/poem", Poem],
+  ["#/editor", Editor],
+  ["#/collections", Collections],
+  ["#/collection", Collection]
+]);
 
 export function initRouter({ mount, onRoute }) {
-  mountEl = mount;
-  onRouteCb = onRoute;
+  let previousRoute;
 
-  let generation=0;
-  async function render() {
-    const version=++generation;
-    const { path, query } = current();
-    const Page = routes[path] || Home;
+  function render(event) {
+    previousRoute?.abort();
+    previousRoute = new AbortController();
+    const hash = location.hash || "#/";
+    const queryStart = hash.indexOf("?");
+    const path = queryStart === -1 ? hash : hash.slice(0, queryStart);
+    const query = Object.fromEntries(new URLSearchParams(queryStart === -1 ? "" : hash.slice(queryStart + 1)));
+    const page = routes.get(path);
+    const node = page ? page({ query, signal: previousRoute.signal }) : el("section", { class: "page" }, [
+      el("h1", { class: "display-title", text: "Page not found" }),
+      emptyState("This address isn’t part of the journal.", "Return home", "#/")
+    ]);
 
-    mountEl.innerHTML = "";
-    const node = await Page({ query, navigate });
-    if(version!==generation)return;
-    mountEl.replaceChildren(node);
-    window.scrollTo(0,0);
-
-    if (onRouteCb) onRouteCb();
+    mount.replaceChildren(node);
+    const heading = node.querySelector("h1");
+    const journal = "VeeJay — Independent poetry journal";
+    document.title = path === "#/" ? journal : `${heading.textContent} | VeeJay`;
+    heading.tabIndex = -1;
+    if (event) {
+      heading.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+    onRoute(path, query);
   }
 
   window.addEventListener("hashchange", render);

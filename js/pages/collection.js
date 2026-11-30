@@ -1,43 +1,18 @@
-import { el, excerpt } from "../ui.js";
-import { getAllPoems, filterByCollection, normalizeCollectionName } from "../poems.repo.js";
+import { el, emptyState, link } from "../ui.js";
+import { compareNewest, filterByCollection, getAllPoems, normalizeCollectionName, poemEntry } from "../poems.repo.js";
 
-export default async function Collection({ query }) {
-  const name = normalizeCollectionName(query.name);
-  const poems = getAllPoems();
-  const inside = filterByCollection(poems, name);
-
-  // Sort newest first
-  inside.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-
-  const list = el("div", { class: "list" }, []);
-  inside.forEach(p => {
-    list.appendChild(el("a", { class: "item", href: `#/poem?id=${encodeURIComponent(p.id)}` }, [
-      el("h3", { text: p.title || "Untitled" }),
-      el("div", { class: "metaRow" }, [
-        el("span", { class: "pill", text: p.date || "—" }),
-        ...(p.tags || []).slice(0, 3).map(t => el("span", { class: "pill", text: t }))
-      ]),
-      el("p", { text: excerpt(p.content || "", 130) })
-    ]));
-  });
-
-  if (!inside.length) {
-    list.appendChild(el("div", { class: "item" }, [
-      el("h3", { text: "Empty collection" }),
-      el("p", { text: "No poems here yet. Submit from the Editor and select this collection name." })
-    ]));
-  }
-
-  return el("section", { class: "card" }, [
-    el("div", { class: "hd" }, [
-      el("div", { class: "pill", text: "Collection" }),
-      el("h2", { class: "poemTitle", text: name }),
-      el("p", { class: "sub", text: `${inside.length} poem${inside.length === 1 ? "" : "s"} inside.` })
+export default function Collection({ query }) {
+  const name = query.name?.trim() ? normalizeCollectionName(query.name) : "";
+  const poems = name ? filterByCollection(getAllPoems(), name).sort(compareNewest) : [];
+  const from = `#/collection?${new URLSearchParams({ name })}`;
+  return el("section", { class: "page" }, [
+    link("All collections", "#/collections", "text-link back-link"),
+    el("header", { class: "page-header" }, [
+      el("h1", { class: "display-title", text: name || "Collection not found" }),
+      el("p", { class: "page-deck", text: `${poems.length} ${poems.length === 1 ? "poem" : "poems"}` })
     ]),
-    el("div", { class: "bd" }, [ list ]),
-    el("div", { class: "ft" }, [
-      el("a", { class: "btn", href: "#/collections", text: "Back to Collections" }),
-      el("a", { class: "btn ghost", href: "#/editor", text: "Write + Submit" }),
-    ])
+    el("div", { class: "entry-list" }, poems.length
+      ? poems.map(poem => poemEntry(poem, { from }))
+      : [emptyState("There are no published poems here.", "Browse the archive", "#/library")])
   ]);
 }
