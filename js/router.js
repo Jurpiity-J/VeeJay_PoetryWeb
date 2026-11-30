@@ -24,14 +24,7 @@ export function navigate(hash) {
 }
 
 function parseQuery(qs) {
-  const out = {};
-  const s = (qs || "").replace("?", "");
-  if (!s) return out;
-  for (const part of s.split("&")) {
-    const [k,v] = part.split("=");
-    out[decodeURIComponent(k)] = decodeURIComponent(v || "");
-  }
-  return out;
+  return Object.fromEntries(new URLSearchParams(qs || ""));
 }
 
 function current() {
@@ -44,13 +37,17 @@ export function initRouter({ mount, onRoute }) {
   mountEl = mount;
   onRouteCb = onRoute;
 
+  let generation=0;
   async function render() {
+    const version=++generation;
     const { path, query } = current();
     const Page = routes[path] || Home;
 
     mountEl.innerHTML = "";
     const node = await Page({ query, navigate });
-    mountEl.appendChild(node);
+    if(version!==generation)return;
+    mountEl.replaceChildren(node);
+    window.scrollTo(0,0);
 
     if (onRouteCb) onRouteCb();
   }
