@@ -1,42 +1,25 @@
-import { el } from "../ui.js";
+import { el, emptyState } from "../ui.js";
 import { getAllPoems, getCollections } from "../poems.repo.js";
 
-export default async function Collections() {
-  const poems = getAllPoems();
-  const collections = getCollections(poems);
-
-  const list = el("div", { class: "list" }, []);
-
-  collections.forEach(c => {
-    list.appendChild(el("a", {
-      class: "item",
-      href: `#/collection?name=${encodeURIComponent(c.name)}`
-    }, [
-      el("h3", { text: c.name }),
-      el("div", { class: "metaRow" }, [
-        el("span", { class: "pill", text: `${c.count} poem${c.count === 1 ? "" : "s"}` }),
-        c.latestDate ? el("span", { class: "pill", text: `Latest: ${c.latestDate}` }) : el("span", { class: "pill", text: "Latest: —" }),
-      ]),
-      el("p", { text: c.tags.length ? `Tags: ${c.tags.join(", ")}` : "A collection for poems that belong together." })
-    ]));
-  });
-
-  if (!collections.length) {
-    list.appendChild(el("div", { class: "item" }, [
-      el("h3", { text: "No collections yet" }),
-      el("p", { text: "Submit poems from the Editor and assign them to collections." })
-    ]));
-  }
-
-  return el("section", { class: "card" }, [
-    el("div", { class: "hd" }, [
-      el("h2", { class: "poemTitle", text: "Collections" }),
-      el("p", { class: "sub", text: "Chapters for your mind. Open a collection to read the poems inside it." })
+export default function Collections() {
+  const collections = getCollections(getAllPoems());
+  return el("section", { class: "page" }, [
+    el("header", { class: "page-header" }, [
+      el("h1", { class: "display-title", text: "Collections" }),
+      el("p", { class: "page-deck", text: "Published poems gathered by theme." })
     ]),
-    el("div", { class: "bd" }, [ list ]),
-    el("div", { class: "ft" }, [
-      el("a", { class: "btn", href: "#/editor", text: "Write + Submit" }),
-      el("a", { class: "btn ghost", href: "#/library", text: "Go to Library" }),
-    ])
+    el("div", { class: "entry-list" }, collections.length ? collections.map(collection => {
+      const tags = [...collection.tags].slice(0, 4);
+      const count = `${collection.count} ${collection.count === 1 ? "poem" : "poems"}`;
+      const children = [
+        el("span", { class: "entry-meta", text: count }),
+        el("h2", { class: "entry-title", text: collection.name }),
+        el("span", { class: "entry-arrow link-arrow", "aria-hidden": "true" })
+      ];
+      if (tags.length) children.push(el("p", { class: "entry-excerpt", text: tags.join(" · ") }));
+      return el("a", {
+        class: "entry", href: `#/collection?${new URLSearchParams({ name: collection.name })}`
+      }, children);
+    }) : [emptyState("Collections will appear as poems are published.", "Browse the archive", "#/library")])
   ]);
 }

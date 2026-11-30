@@ -1,256 +1,216 @@
-// /js/pages/editor.js
-import { el, toast } from "../ui.js";
-import { loadDraft, saveDraft, addUserPoem } from "../store.js";
+import { downloadPoemImage, downloadPoemText, imageFormatSelect, paintPoemImage } from "../export.js";
+import { getPoemTags, normalizeCollectionName, poemHref } from "../poems.repo.js";
+import { clearDraft, loadDraft, loadUserPoems, saveDraft, saveUserPoem } from "../store.js";
+import { el, emptyState, field, link, toast } from "../ui.js";
 
-export default async function Editor() {
-  const draft = loadDraft();
+const privateArchive = "#/library?scope=private";
 
-  // --- Inputs ---
-  const titleInput = el("input", {
-    class: "input",
-    placeholder: "Poem title…",
-    value: draft.title || ""
+function localDate() {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(value => String(value).padStart(2, "0"))
+    .join("-");
+}
+
+export default function Editor({ query, signal }) {
+  const savedPoems = loadUserPoems();
+  const original = query.id ? savedPoems.find(poem => poem.id === query.id) : null;
+  if (query.id && !original) {
+    return el("section", { class: "page" }, [
+      el("h1", { class: "display-title", text: "Private poem not found" }),
+      emptyState("Open a saved poem from your private archive.", "Private poems", privateArchive)
+    ]);
+  }
+
+  const draft = loadDraft(original?.id);
+  let savedDraft = JSON.stringify(draft);
+  let didSave = false;
+  const title = el("input", {
+    class: "input", type: "text", placeholder: "Untitled", required: "",
+    value: draft.title ?? original?.title ?? "",
+    autocomplete: "off"
   });
-
-  const tagsInput = el("input", {
-    class: "input",
-    placeholder: "tags e.g. dark, mind, love",
-    value: (draft.tags || "").toString()
+  const collection = el("input", {
+    class: "input", type: "text", placeholder: "Optional",
+    value: draft.collection ?? original?.collection ?? ""
   });
-
-  // NEW: Collection / Chapter input
-  const collectionInput = el("input", {
-    class: "input",
-    placeholder: "Collection / Chapter e.g. Dark Mind, Love Notes, Zulu Reflections",
-    value: draft.collection || ""
+  const tags = el("input", {
+    class: "input", type: "text", placeholder: "Use commas",
+    value: draft.tags ?? (original ? getPoemTags(original).join(", ") : "")
   });
+  const content = el("textarea", {
+    class: "textarea", placeholder: "Start writing here…", required: "", dir: "auto"
+  });
+  content.value = draft.content ?? original?.content ?? "";
+  const format = imageFormatSelect(draft.format ?? original?.format);
 
-  const formatSelect = el("select", { class: "input", id: "formatSelect" }, []);
-  [
-    ["portrait", "Portrait 4:5 (1080×1350)"],
-    ["square", "Square 1:1 (1080×1080)"],
-    ["story", "Story 9:16 (1080×1920)"]
-  ].forEach(([v, t]) => formatSelect.appendChild(el("option", { value: v, text: t })));
+  const saveStatus = el("p", { class: "save-status", role: "status" });
+  const wordCount = el("p", { class: "word-count" });
+  const canvas = el("canvas", { class: "image-preview", role: "img", "aria-label": "Poem image preview" });
+  const previewStatus = el("p", { class: "preview-status", role: "status", hidden: "" });
+  const exportButton = el("button", { class: "btn", type: "button", text: "Download PNG" });
+  const textButton = el("button", { class: "text-link", type: "button", text: "Download text" });
+  const discardButton = el("button", {
+    class: "text-link", type: "button", text: original ? "Discard edits" : "Clear draft"
+  });
+  let previewFrame;
 
-  formatSelect.value = draft.format || "portrait";
+  function draftValues() {
+    return {
+      title: title.value,
+      content: content.value,
+      collection: collection.value,
+      tags: tags.value,
+      format: format.value
+    };
+  }
 
-  const textArea = el("textarea", { class: "textarea", placeholder: "Write here…" }, []);
-  textArea.value = draft.content || "";
+  function updateStatus(message) {
+    if (saveStatus.textContent !== message) saveStatus.textContent = message;
+  }
 
-  // --- Preview elements ---
-  const previewPill = el("div", { class: "pill", id: "previewPill", text: "Preview" });
-  const previewTitle = el("h2", { class: "poemTitle", id: "previewTitle", text: draft.title || "Untitled" });
-  const previewText = el("div", { class: "poemText", id: "previewText", text: draft.content || "Start writing… your preview appears here." });
+  function updatePreview() {
+    cancelAnimationFrame(previewFrame);
+    const body = content.value.trim();
+    const count = body ? body.split(/\s+/u).length : 0;
+    wordCount.textContent = count + (count === 1 ? " word" : " words");
+    textButton.disabled = !body && !title.value.trim();
+    exportButton.disabled = true;
 
-  // NEW: show collection in preview (subtle)
-  const previewMeta = el("div", { class: "metaRow", id: "previewMeta" }, []);
+    previewFrame = requestAnimationFrame(() => {
+      const fits = paintPoemImage(canvas, title.value.trim() || "Untitled",
+        body ? content.value : "Your words will appear here.", format.value);
+      canvas.hidden = !fits;
+      previewStatus.hidden = fits;
+      if (!fits) previewStatus.textContent = "This poem doesn’t fit the selected image. Try a taller format or download the text.";
+      exportButton.disabled = !body || !fits;
+    });
+  }
 
-  // Export area: wrap with a resizable class (square/portrait/story)
-  const exportArea = el("div", {
-    class: `exportCard ${formatSelect.value}`,
-    id: "exportDraftArea"
-  }, [
-    el("div", { class: "pill", id: "exportBrand", text: "Velaphi Poetry • Draft" }),
-    el("hr", { class: "sep" }),
-    previewTitle,
-    previewMeta,
-    el("div", { style: "height:10px" }),
-    previewText
+  function autosave() {
+    title.setCustomValidity("");
+    content.setCustomValidity("");
+    try {
+      const values = draftValues();
+      saveDraft(values, original?.id);
+      savedDraft = JSON.stringify(values);
+      updateStatus("Draft saved on this device");
+    } catch {
+      updateStatus("Draft could not be saved. Download a text copy to keep your changes.");
+    }
+    updatePreview();
+  }
+
+  const form = el("form", { class: "studio-form" }, [
+    field("Title", title),
+    field("Poem", content),
+    el("div", { class: "studio-metadata" }, [
+      field("Collection", collection),
+      field("Tags", tags)
+    ]),
+    el("div", { class: "studio-status" }, [saveStatus, wordCount]),
+    el("div", { class: "studio-actions" }, [
+      el("button", { class: "btn primary", type: "submit", text: original ? "Save changes" : "Save private poem" }),
+      textButton,
+      discardButton
+    ])
   ]);
 
-  // --- Helpers ---
-  function applyFormat() {
-    exportArea.classList.remove("square", "portrait", "story");
-    exportArea.classList.add(formatSelect.value);
-  }
+  form.addEventListener("input", autosave);
+  format.addEventListener("change", autosave);
+  textButton.addEventListener("click", () => downloadPoemText(title.value, content.value));
+  exportButton.addEventListener("click", async () => {
+    exportButton.disabled = true;
+    await downloadPoemImage(canvas, title.value);
+    if (!signal.aborted) updatePreview();
+  });
 
-  function syncDraft() {
-    const title = titleInput.value.trim();
-    const content = textArea.value;
-    const collection = collectionInput.value.trim();
-
-    previewPill.textContent = title ? `Preview: ${title}` : "Preview";
-    previewTitle.textContent = title || "Untitled";
-    previewText.textContent = content || "Start writing… your preview appears here.";
-
-    // Update preview meta (collection + tags)
-    previewMeta.innerHTML = "";
-    const col = collection || "Unsorted";
-    previewMeta.appendChild(el("span", { class: "pill", text: `Collection: ${col}` }));
-
-    const tags = tagsInput.value
-      .split(",")
-      .map(s => s.trim())
-      .filter(Boolean);
-
-    if (tags.length) {
-      previewMeta.appendChild(el("span", { class: "pill", text: `Tags: ${tags.slice(0, 3).join(", ")}` }));
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (didSave) return;
+    if (!title.value.trim()) {
+      title.setCustomValidity("Enter a title for this poem.");
+      title.reportValidity();
+      return;
+    }
+    if (!content.value.trim()) {
+      content.setCustomValidity("Enter the text of your poem.");
+      content.reportValidity();
+      return;
     }
 
-    saveDraft({
-      title: titleInput.value,
-      tags: tagsInput.value,
-      collection: collectionInput.value, // NEW
-      content: textArea.value,
-      format: formatSelect.value
-    });
-  }
-
-  // Auto-fit font so it always fits the chosen frame
-  function fitTextToFrame() {
-    // The poemText element is the one we resize
-    const poemEl = previewText;
-
-    // Reset to a comfortable size first
-    poemEl.style.fontSize = "22px";
-
-    // Leave room for brand pill + title + meta + padding
-    const paddingAllowance = 260;
-    const maxLoops = 45;
-    let loops = 0;
-
-    // Shrink until it fits
-    while (poemEl.scrollHeight > (exportArea.clientHeight - paddingAllowance) && loops < maxLoops) {
-      const current = parseFloat(getComputedStyle(poemEl).fontSize);
-      const next = Math.max(12, current - 1);
-      poemEl.style.fontSize = next + "px";
-      loops++;
-      if (next === 12) break;
-    }
-  }
-
-  // --- Buttons ---
-  const submitBtn = el("button", { class: "btn primary", text: "Submit Poem" });
-  const exportBtn = el("button", { class: "btn primary", text: "Export Preview as Image" });
-  const clearBtn = el("button", { class: "btn ghost", text: "Clear Draft" });
-
-  submitBtn.addEventListener("click", () => {
-    const title = titleInput.value.trim();
-    const content = textArea.value.trim();
-    const tags = tagsInput.value.split(",").map(s => s.trim()).filter(Boolean);
-
-    // NEW: collection
-    const collection = collectionInput.value.trim() || "Unsorted";
-
-    if (!title || !content) return toast("Add a title and your poem text.");
-
-    const id = `${Date.now()}-${title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 40)}`;
-
-    addUserPoem({
+    const id = original?.id || crypto.randomUUID?.() || "poem-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    const poem = {
       id,
-      title,
-      date: new Date().toISOString().slice(0, 10),
-      tags,
-      collection, // NEW
-      content
-    });
+      title: title.value.trim(),
+      content: content.value,
+      date: original?.date || localDate(),
+      collection: normalizeCollectionName(collection.value),
+      tags: [...new Set(tags.value.split(",").map(tag => tag.trim()).filter(Boolean))],
+      format: format.value
+    };
 
-    toast("Poem submitted to your Library.");
+    try {
+      saveUserPoem(poem);
+    } catch {
+      updateStatus("The poem could not be saved. Download a text copy to keep your work.");
+      return;
+    }
+
+    didSave = true;
+    try {
+      if (JSON.stringify(loadDraft(original?.id)) === savedDraft) clearDraft(original?.id);
+    } catch {
+      // The saved poem is already durable, even if updating the separate draft failed.
+    }
+    toast("Poem saved to your private archive.");
+    location.hash = poemHref(id, { scope: "private", from: privateArchive });
   });
 
-  clearBtn.addEventListener("click", () => {
-    titleInput.value = "";
-    tagsInput.value = "";
-    collectionInput.value = ""; // NEW
-    textArea.value = "";
-    // keep formatSelect as is
-    syncDraft();
-    applyFormat();
-    fitTextToFrame();
-    toast("Draft cleared.");
+  discardButton.addEventListener("click", () => {
+    const prompt = original ? "Discard the draft changes to this poem?" : "Clear this draft?";
+    if (!window.confirm(prompt)) return;
+    try {
+      clearDraft(original?.id);
+    } catch {
+      updateStatus("The draft could not be cleared.");
+      return;
+    }
+    if (original) {
+      location.hash = poemHref(original.id, { scope: "private", from: privateArchive });
+      return;
+    }
+
+    savedDraft = "{}";
+    for (const input of [title, content, collection, tags]) {
+      input.value = "";
+      input.setCustomValidity("");
+    }
+    updateStatus("Draft cleared");
+    updatePreview();
+    title.focus();
   });
 
-  exportBtn.addEventListener("click", async () => {
-    if (!window.html2canvas) return toast("Export tool not loaded.");
+  document.addEventListener("themechange", updatePreview, { signal });
+  signal.addEventListener("abort", () => cancelAnimationFrame(previewFrame), { once: true });
+  if (Object.keys(draft).length) updateStatus("Draft restored");
+  updatePreview();
 
-    // Ensure correct format + font fitting before export
-    applyFormat();
-    syncDraft();
-    fitTextToFrame();
-
-    const canvas = await window.html2canvas(exportArea, {
-      backgroundColor: null,
-      scale: 2
-    });
-
-    const safeTitle = (titleInput.value || "draft")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
-    const link = document.createElement("a");
-    link.download = `${safeTitle || "draft"}-${formatSelect.value}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-
-    toast("Exported PNG.");
-  });
-
-  // --- Call updates whenever text changes and before export ---
-  function updateEverything(showToast = false) {
-    syncDraft();
-    applyFormat();
-    fitTextToFrame();
-    if (showToast) toast("Updated.");
-  }
-
-  titleInput.addEventListener("input", () => updateEverything(false));
-  tagsInput.addEventListener("input", () => syncDraft()); // tags don't affect sizing much
-  collectionInput.addEventListener("input", () => updateEverything(false)); // NEW
-  textArea.addEventListener("input", () => updateEverything(false));
-
-  formatSelect.addEventListener("change", () => {
-    updateEverything(false);
-    toast(`Format: ${formatSelect.value}`);
-  });
-
-  // Initial render sync
-  applyFormat();
-  syncDraft();
-  fitTextToFrame();
-
-  // --- Layout ---
-  return el("section", { class: "grid" }, [
-    el("div", { class: "card" }, [
-      el("div", { class: "hd" }, [
-        el("h2", { class: "poemTitle", text: "Editor" }),
-        el("p", { class: "sub", text: "Draft saves automatically in your browser. Submit adds it to your Library (on this device)." })
+  return el("section", { class: "page studio" }, [
+    el("header", { class: "page-header studio-header" }, [
+      el("div", {}, [
+        el("h1", { class: "display-title", text: original ? "Revise poem" : "Writing studio" }),
+        el("p", { class: "page-deck", text: "Drafts and saved poems stay in this browser." })
       ]),
-      el("div", { class: "bd" }, [
-        el("div", { class: "label", text: "Title" }),
-        titleInput,
-        el("div", { style: "height:12px" }),
-
-        el("div", { class: "label", text: "Tags (comma separated)" }),
-        tagsInput,
-        el("div", { style: "height:12px" }),
-
-        // NEW: Collection input
-        el("div", { class: "label", text: "Collection / Chapter" }),
-        collectionInput,
-        el("div", { style: "height:12px" }),
-
-        el("div", { class: "label", text: "Export Format" }),
-        formatSelect,
-        el("div", { style: "height:12px" }),
-
-        el("div", { class: "label", text: "Poem" }),
-        textArea
-      ]),
-      el("div", { class: "ft" }, [ submitBtn, exportBtn, clearBtn ])
+      link("Private poems", privateArchive)
     ]),
-
-    el("div", { class: "card" }, [
-      el("div", { class: "hd" }, [
-        previewPill,
-        el("h2", { class: "poemTitle", text: "Live Preview" }),
-        el("p", { class: "sub", text: "This frame is what gets exported (auto-fits text)." })
-      ]),
-      el("div", { class: "bd" }, [ exportArea ])
+    el("div", { class: "studio-layout" }, [
+      form,
+      el("section", { class: "studio-preview", "aria-labelledby": "preview-title" }, [
+        el("h2", { id: "preview-title", text: "Image preview" }),
+        el("div", { class: "preview-surface" }, [canvas, previewStatus]),
+        el("div", { class: "preview-tools" }, [field("Image format", format), exportButton])
+      ])
     ])
   ]);
 }

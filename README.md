@@ -1,73 +1,23 @@
-# Veejay_PoetryWeb 🖤📖
+# VeeJay
 
-**Veejay_PoetryWeb** is a dark, cinematic poetry web experience — part digital journal, part gallery, part creative tool.  
-It is designed for writers who think deeply, feel intensely, and want their words to live beyond plain text.
+VeeJay is an independent poetry journal with a reading archive and a private writing studio. It uses native HTML, CSS and JavaScript and runs on GitHub Pages without a build step.
 
-This project is built with ** HTML, CSS, and JavaScript**, deployed via **GitHub Pages**, and developed locally using VS Code.
+## Run locally
 
+From the repository root, run `python3 -m http.server 3000` and open `http://localhost:3000/`. The JavaScript modules need an HTTP server.
 
-## ✨ Features
+## Publish a poem
 
-- 📝 **Poetry Editor**
-  - Live preview while writing
-  - Auto-saving drafts (local browser storage)
-  - Submit poems to a personal library (device-based)
+Add an approved poem to `js/poems.data.js` with a unique `id`, a title, an ISO date, a collection, tags and the full text. Keep the line breaks and indentation in the text. Entries with blank content or a single `...` placeholder stay out of the public archive.
 
-- 📚 **Poetry Library**
-  - Displays submitted poems + built-in seed poems
-  - Search by title or content
-  - Filter by tags
+## Use the studio
 
-- 🖼️ **Export as Image**
-  - Social-media–ready formats:
-    - Square (1:1)
-    - Portrait (4:5)
-    - Story (9:16)
-  - Smart auto-fit font sizing (adapts to poem length)
-  - One-click PNG export
+The studio autosaves the current draft in this browser. Saving a private poem files it in the private archive. Open it again to revise it. Drafts, saved poems, themes and reading lists belong to the current browser profile and site address. Download text copies before clearing browser data or moving to another browser. The studio previews the selected square, portrait or story PNG using the same layout as the downloaded image.
 
-- 🎨 **Dark Cinematic Theme**
-  - Mood toggle
-  - Grain, gradients, and minimalist UI
-  - Reader-first, distraction-free design
+## Deploy to GitHub Pages
 
----
+The production site serves the root of `main`. Merge the reviewed redesign into `main` to trigger the existing Pages deployment. When GitHub reports the deployment is complete, verify the [production journal](https://jurpiity-j.github.io/VeeJay_PoetryWeb/) and refresh a direct link such as `#/editor` or `#/library`.
 
-## 🧠 Philosophy
+For release checks, open Home, Archive, Collections and Studio in both themes at phone and desktop widths. Check draft recovery after reload, private saving and revision, focus mode, the reading list, and all three image exports. Keep any browser-test fixtures out of the published data file.
 
-This project is **open to ideas, not control**.
-
-People are welcome to:
-- View the code
-- Fork the repository
-- Suggest improvements
-- Open issues or pull requests
-
-However:
-
-> **All final creative and technical decisions remain with the project owner.**
-
-This is a curated space — not a free-for-all.
-
----
-
-## 🔒 Data & Storage Notes
-
-- Poems are stored using **localStorage**
-- Submissions are saved **per device/browser**
-- There is **no backend** (by design)
-
-This keeps the project:
-- Lightweight
-- Private
-- Easy to deploy on GitHub Pages
-
-Future versions may introduce optional cloud storage.
-
----
-
-## 🚀 Running Locally
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/YOUR-USERNAME/Veejay_PoetryWeb.git
+Instrument Serif is distributed under the [SIL Open Font License](assets/fonts/OFL-Instrument-Serif.txt). The calla lily cover is generated artwork.

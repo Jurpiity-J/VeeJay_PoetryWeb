@@ -1,35 +1,42 @@
-import { initRouter, navigate } from "./router.js";
-import { setMood, getMood } from "./store.js";
-import { toast } from "./ui.js";
+import { initRouter } from "./router.js";
+import { getMood, setMood } from "./store.js";
+
+const root = document.documentElement;
+const main = document.getElementById("app");
+const themeToggle = document.getElementById("themeToggle");
 
 document.getElementById("year").textContent = new Date().getFullYear();
-
-const themeToggle = document.getElementById("themeToggle");
-document.documentElement.dataset.mood = getMood();
-
-themeToggle.addEventListener("click", () => {
-  const next = document.documentElement.dataset.mood === "ember" ? "violet" : "ember";
-  setMood(next);
-  document.documentElement.dataset.mood = next;
-  toast(`Mood: ${next}`);
+document.getElementById("skipContent").addEventListener("click", () => {
+  main.querySelector("h1")?.focus();
 });
 
-// highlight active nav
-function syncNav() {
-  const links = [...document.querySelectorAll("[data-nav]")];
-  links.forEach(a => a.classList.remove("active"));
-  const hash = location.hash || "#/";
-  const found = links.find(a => a.getAttribute("href") === hash.split("?")[0]);
-  if (found) found.classList.add("active");
+function applyTheme(mood) {
+  const night = mood === "ember";
+  root.dataset.mood = night ? "ember" : "violet";
+  themeToggle.setAttribute("aria-pressed", String(night));
 }
 
-window.addEventListener("hashchange", syncNav);
-syncNav();
-
-initRouter({
-  mount: document.getElementById("app"),
-  onRoute: () => syncNav()
+applyTheme(getMood());
+themeToggle.addEventListener("click", () => {
+  const mood = root.dataset.mood === "ember" ? "violet" : "ember";
+  applyTheme(mood);
+  setMood(mood);
+  document.dispatchEvent(new Event("themechange"));
 });
 
-// default route
-if (!location.hash) navigate("#/");
+initRouter({
+  mount: main,
+  onRoute(path, query) {
+    const section = path === "#/poem" ? (query.scope === "private" ? "#/editor" : "#/library")
+      : path === "#/collection" ? "#/collections" : path;
+    for (const link of document.querySelectorAll("[data-nav]")) {
+      if (link.hash === path) {
+        link.setAttribute("aria-current", "page");
+      } else if (link.hash === section) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    }
+  }
+});

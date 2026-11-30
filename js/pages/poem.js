@@ -1,171 +1,108 @@
-// /js/pages/poem.js
-import { poems as seedPoems } from "../poems.data.js";
-import { loadUserPoems } from "../store.js";
-import { el, toast } from "../ui.js";
+import { downloadPoemText, exportPoem, imageFormatSelect } from "../export.js";
+import { getAllPoems, getPoemTags, normalizeCollectionName } from "../poems.repo.js";
+import { loadReadingList, loadUserPoems, toggleReadingList } from "../store.js";
+import { el, emptyState, field, link, toast } from "../ui.js";
 
-export default async function Poem({ query }) {
-  // Combine user-submitted poems + built-in poems
-  const poems = [...loadUserPoems(), ...seedPoems];
-  const p = poems.find(x => x.id === query.id) || poems[0];
+export default function Poem({ query }) {
+  const published = query.scope === "private" ? undefined : getAllPoems().find(entry => entry.id === query.id);
+  const poem = published || loadUserPoems().find(entry => entry.id === query.id);
+  const archive = published ? "#/library" : "#/library?scope=private";
 
-  // --- Read Mode helpers ---
-  const root = document.documentElement;
+  if (!poem) {
+    const back = query.scope === "private" ? archive : "#/library";
+    return el("section", { class: "page" }, [
+      el("h1", { class: "display-title", text: "Poem not found" }),
+      emptyState("This poem is unavailable at this address.", "Return to the archive", back)
+    ]);
+  }
 
-  function setReadMode(on) {
-    root.classList.toggle("readmode", !!on);
-    // Update button label (if exists)
-    if (readModeBtn) {
-      readModeBtn.textContent = on ? "Exit Read Mode" : "Read Mode";
+  const previous = /^#\/(?:library|collection)(?:\?|$)/.test(query.from || "") ? query.from : archive;
+  const back = link(previous.startsWith("#/collection?") ? "Back to collection" : "Back to archive",
+    previous, "text-link back-link");
+  const title = el("h1", { class: "display-title", text: poem.title });
+  const collectionName = normalizeCollectionName(poem.collection);
+  const collection = published
+    ? link(collectionName, "#/collection?" + new URLSearchParams({ name: collectionName }))
+    : el("span", { text: "Private poem · " + collectionName });
+  const metadata = [collection];
+  if (poem.date) metadata.push(el("time", { datetime: poem.date, text: poem.date }));
+
+  const tags = getPoemTags(poem);
+  const poemText = el("div", { class: "poem-text", text: poem.content, dir: "auto" });
+  const mode = el("button", { class: "btn", type: "button", text: "Focus mode", "aria-pressed": "false" });
+  const format = imageFormatSelect(poem.format);
+
+  const copy = el("button", { class: "text-link", type: "button", text: "Copy text", async onclick() {
+    try {
+      await navigator.clipboard.writeText(poem.title + "\n\n" + poem.content);
+      toast("Poem copied.");
+    } catch {
+      toast("Clipboard unavailable. Use Download text to keep a copy.");
     }
-  }
-
-  function isReadMode() {
-    return root.classList.contains("readmode");
-  }
-
-  function toggleReadMode() {
-    setReadMode(!isReadMode());
-    toast(isReadMode() ? "Read Mode: ON" : "Read Mode: OFF");
-  }
-
-  // Exit read mode on Escape
-  function onKeyDown(e) {
-    if (e.key === "Escape" && isReadMode()) {
-      setReadMode(false);
-      toast("Read Mode: OFF");
+  } });
+  const download = el("button", {
+    class: "text-link", type: "button", text: "Download text",
+    onclick: () => downloadPoemText(poem.title, poem.content)
+  });
+  const image = el("button", {
+    class: "btn", type: "button", text: "Download PNG", async onclick() {
+      image.disabled = true;
+      await exportPoem(poem.title, poem.content, format.value);
+      image.disabled = false;
     }
-  }
-  window.addEventListener("keydown", onKeyDown);
-
-  // --- Format selector (same as editor) ---
-  const formatSelect = el("select", { class: "input", id: "formatSelect" }, []);
-  [
-    ["portrait", "Portrait 4:5 (1080×1350)"],
-    ["square", "Square 1:1 (1080×1080)"],
-    ["story", "Story 9:16 (1080×1920)"]
-  ].forEach(([v, t]) => formatSelect.appendChild(el("option", { value: v, text: t })));
-  formatSelect.value = "portrait";
-
-  // --- Export area (resizable exportCard) ---
-  const poemText = el("div", { class: "poemText", id: "poemText", text: p.content });
-
-  const exportArea = el("div", {
-    class: `exportCard ${formatSelect.value}`,
-    id: "exportArea"
-  }, [
-    el("div", { class: "pill", text: "VeeJay Poetry • #VeeJayy" }),
-    el("hr", { class: "sep" }),
-    el("h2", { class: "poemTitle", id: "poemTitle", text: p.title }),
-    el("div", { style: "height:10px" }),
-    poemText
-  ]);
-
-  function applyFormat() {
-    exportArea.classList.remove("square", "portrait", "story");
-    exportArea.classList.add(formatSelect.value);
-  }
-
-  // Auto-fit font for export frame
-  function fitTextToFrame() {
-    poemText.style.fontSize = "22px";
-
-    const paddingAllowance = 240; // room for pill + title + padding
-    const maxLoops = 45;
-    let loops = 0;
-
-    while (poemText.scrollHeight > (exportArea.clientHeight - paddingAllowance) && loops < maxLoops) {
-      const current = parseFloat(getComputedStyle(poemText).fontSize);
-      const next = Math.max(12, current - 1);
-      poemText.style.fontSize = next + "px";
-      loops++;
-      if (next === 12) break;
-    }
-  }
-
-  // --- Buttons ---
-  const exportBtn = el("button", { class: "btn primary", id: "exportBtn", text: "Export as Image" });
-  const copyBtn = el("button", { class: "btn ghost", id: "copyBtn", text: "Copy Text" });
-  const readModeBtn = el("button", { class: "btn", id: "readModeBtn", text: "Read Mode" });
-
-  readModeBtn.addEventListener("click", toggleReadMode);
-
-  copyBtn.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(`${p.title}\n\n${p.content}`);
-    toast("Copied.");
   });
 
-  exportBtn.addEventListener("click", async () => {
-    if (!window.html2canvas) return toast("Export tool not loaded.");
-
-    // Ensure correct format + fit before export
-    applyFormat();
-    fitTextToFrame();
-
-    const canvas = await window.html2canvas(exportArea, {
-      backgroundColor: null,
-      scale: 2
+  const actions = [copy, download];
+  if (published) {
+    const bookmark = el("button", { class: "text-link", type: "button", text: "Save to reading list" });
+    function updateBookmark(saved) {
+      bookmark.setAttribute("aria-pressed", String(saved));
+      bookmark.textContent = saved ? "Remove from reading list" : "Save to reading list";
+    }
+    updateBookmark(loadReadingList().includes(poem.id));
+    bookmark.addEventListener("click", () => {
+      try {
+        const saved = toggleReadingList(poem.id);
+        updateBookmark(saved);
+        toast(saved ? "Saved to your reading list." : "Removed from your reading list.");
+      } catch {
+        toast("The reading list is unavailable.");
+      }
     });
+    actions.unshift(bookmark);
+  } else {
+    actions.unshift(link("Edit poem", "#/editor?" + new URLSearchParams({ id: poem.id })));
+  }
 
-    const safeTitle = (p.title || "poem")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 50);
-
-    const link = document.createElement("a");
-    link.download = `${safeTitle || "poem"}-${formatSelect.value}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-
-    toast("Exported PNG.");
-  });
-
-  formatSelect.addEventListener("change", () => {
-    applyFormat();
-    fitTextToFrame();
-    toast(`Format: ${formatSelect.value}`);
-  });
-
-  // Initial fit after paint
-  requestAnimationFrame(() => {
-    applyFormat();
-    fitTextToFrame();
-  });
-
-  // --- Page layout ---
-  const node = el("section", { class: "card" }, [
-    el("div", { class: "hd" }, [
-      el("div", { class: "metaRow" }, [
-        el("span", { class: "pill", text: p.date || "—" }),
-        ...(p.tags || []).map(t => el("span", { class: "pill", text: t }))
-      ]),
-      el("h2", { class: "poemTitle", text: p.title }),
-      el("p", { class: "sub", text: "Reading view — toggle Read Mode for a distraction-free experience." })
+  const reader = el("article", { class: "page reader" }, [
+    el("div", { class: "reader-top" }, [back, mode]),
+    el("header", { class: "reader-header" }, [
+      el("div", { class: "entry-meta reader-meta" }, metadata),
+      title,
+      ...(tags.length ? [el("ul", { class: "reader-tags", "aria-label": "Themes" },
+        tags.map(tag => el("li", {}, [published
+          ? el("a", { href: "#/library?" + new URLSearchParams({ tag }), text: tag })
+          : el("span", { text: tag })])))] : [])
     ]),
-
-    el("div", { class: "bd" }, [
-      el("div", { class: "label", text: "Export Format" }),
-      formatSelect,
-      el("div", { style: "height:12px" }),
-      exportArea
-    ]),
-
-    el("div", { class: "ft" }, [
-      readModeBtn,
-      exportBtn,
-      el("a", { class: "btn", href: "#/library", text: "Back to Library" }),
-      copyBtn
+    poemText,
+    el("div", { class: "reader-tools" }, [
+      el("div", { class: "reader-actions" }, actions),
+      el("div", { class: "preview-tools" }, [field("Image format", format), image])
     ])
   ]);
 
-  // Cleanup: when leaving this page, remove listeners + exit read mode
-  // (Because router swaps DOM, we do a simple hashchange cleanup)
-  const onLeave = () => {
-    window.removeEventListener("keydown", onKeyDown);
-    setReadMode(false);
-    window.removeEventListener("hashchange", onLeave);
-  };
-  window.addEventListener("hashchange", onLeave);
+  function setFocusMode(enabled) {
+    reader.classList.toggle("is-focused", enabled);
+    mode.setAttribute("aria-pressed", String(enabled));
+    mode.textContent = enabled ? "Exit focus mode" : "Focus mode";
+  }
 
-  return node;
+  mode.addEventListener("click", () => setFocusMode(!reader.classList.contains("is-focused")));
+  reader.addEventListener("keydown", event => {
+    if (event.key === "Escape" && reader.classList.contains("is-focused")) {
+      setFocusMode(false);
+      mode.focus();
+    }
+  });
+  return reader;
 }

@@ -1,40 +1,49 @@
-import { el } from "../ui.js";
+import { el, link } from "../ui.js";
+import { compareNewest, getAllPoems, poemEntry, poemHref } from "../poems.repo.js";
 
-export default async function Home() {
-  return el("section", { class: "grid" }, [
-    el("div", { class: "card" }, [
-      el("div", { class: "hd" }, [
-        el("div", { class: "pill", text: "Dark Theme • Poetry • Editor • Export" }),
-        el("h1", { class: "h1", text: "A cinematic space for your words." }),
-        el("p", { class: "sub", text: "Write. Store drafts. Build a library. Export poems as images for Instagram/Facebook. Deployed on GitHub Pages." }),
+export default function Home() {
+  const poems = getAllPoems().sort(compareNewest);
+  const [featured, ...others] = poems;
+  const archive = featured
+    ? el("div", { class: "entry-list" }, [featured, ...others.slice(0, 2)].map(poem => poemEntry(poem, {}, "h3")))
+    : el("p", { class: "section-copy", text: "Published poems will appear here as they’re released." });
+
+  return el("div", { class: "home" }, [
+    el("section", { class: "hero", "aria-labelledby": "home-title" }, [
+      el("div", { class: "hero-copy" }, [
+        el("p", { class: "eyebrow hero-eyebrow", text: "An independent poetry journal" }),
+        el("h1", { id: "home-title", class: "hero-title" }, [
+          document.createTextNode("Between "),
+          el("em", { text: "the words." })
+        ]),
+        el("p", { class: "hero-deck", text: "A home for poetry, reflection and the things left unsaid." }),
+        featured
+          ? link(`Read ${featured.title}`, poemHref(featured.id), "btn primary")
+          : link("Explore the archive", "#/library", "btn primary")
       ]),
-      el("div", { class: "bd" }, [
-        el("hr", { class: "sep" }),
-        el("p", { class: "sub", text: "This is your “theme” foundation. We’ll upgrade it with categories, collections, password-free profiles, and a clean public layout." }),
-      ]),
-      el("div", { class: "ft" }, [
-        el("a", { class: "btn primary", href: "#/editor" , text: "Start Writing" }),
-        el("a", { class: "btn", href: "#/library", text: "View Library" }),
-      ])
+      el("img", {
+        class: "cover-image",
+        src: "./assets/calla-cover.webp",
+        srcset: "./assets/calla-cover-small.webp 720w, ./assets/calla-cover.webp 1440w",
+        sizes: "(max-width: 760px) 90vw, (max-width: 1360px) 52vw, 690px",
+        width: 1440,
+        height: 1080,
+        alt: "A white calla lily unfolding against a dark background",
+        fetchpriority: "high"
+      })
     ]),
-    el("div", { class: "card" }, [
-      el("div", { class: "hd" }, [
-        el("h2", { class: "poemTitle", text: "Theme Features (Phase 1)" }),
-        el("p", { class: "sub", text: "What you already get from this starter:" }),
+    el("div", { class: "home-desk" }, [
+      el("section", { class: "home-archive", "aria-labelledby": "home-archive-title" }, [
+        el("div", { class: "section-heading" }, [
+          el("h2", { id: "home-archive-title", text: "From the archive" }),
+          link("Browse all", "#/library")
+        ]),
+        archive
       ]),
-      el("div", { class: "bd" }, [
-        el("div", { class: "item" }, [
-          el("h3", { text: "Poetry Library + Search" }),
-          el("p", { text: "Browse poems, filter by tags, open a clean reading view." }),
-        ]),
-        el("div", { class: "item", style:"margin-top:12px" }, [
-          el("h3", { text: "Editor + Live Preview" }),
-          el("p", { text: "Write on the left, preview on the right. Save drafts locally." }),
-        ]),
-        el("div", { class: "item", style:"margin-top:12px" }, [
-          el("h3", { text: "Export as Image" }),
-          el("p", { text: "One click turns your poem card into a PNG (perfect for socials)." }),
-        ]),
+      el("section", { class: "home-studio", "aria-labelledby": "home-studio-title" }, [
+        el("h2", { id: "home-studio-title", text: "Writing studio" }),
+        el("p", { class: "section-copy", text: "A private place to draft, revise and keep your poems on this device." }),
+        link("Open studio", "#/editor")
       ])
     ])
   ]);

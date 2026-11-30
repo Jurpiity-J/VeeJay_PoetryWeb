@@ -1,98 +1,135 @@
-// /js/pages/library.js
-import { poems as seedPoems } from "../poems.data.js";
-import { loadUserPoems } from "../store.js";
-import { el, excerpt } from "../ui.js";
+import { compareNewest, getAllPoems, getPoemTags, poemEntry, poemHref } from "../poems.repo.js";
+import { loadReadingList, loadUserPoems } from "../store.js";
+import { el, emptyState, field, select } from "../ui.js";
 
-export default async function Library() {
-  const wrap = el("section", { class: "card" }, [
-    el("div", { class: "hd" }, [
-      el("h2", { class: "poemTitle", text: "Library" }),
-      el("p", { class: "sub", text: "Your submitted poems (this device) + the built-in poems." }),
-    ]),
-    el("div", { class: "bd" }, [])
-  ]);
+const scopes = [
+  ["public", "Published poems"],
+  ["saved", "Reading list"],
+  ["private", "Private poems"]
+];
 
-  const bd = wrap.querySelector(".bd");
+const sorting = [
+  ["new", "Newest first"],
+  ["old", "Oldest first"],
+  ["az", "Title A–Z"]
+];
 
-  // Safely load poems from localStorage + seed list
-  const userPoems = (() => {
-    try { return loadUserPoems() || []; }
-    catch { return []; }
-  })();
+const emptyMessages = {
+  public: ["Published poems will appear here as they’re released."],
+  saved: ["Save a published poem to find it here again.", "Browse published poems", "#/library"],
+  private: ["Poems you save in the studio appear here on this device.", "Open writing studio", "#/editor"]
+};
 
-  const poems = [...userPoems, ...seedPoems];
+export default function Library({ query }) {
+  const published = getAllPoems();
+  const privatePoems = loadUserPoems();
+  const readingList = new Set(loadReadingList());
+  const sources = {
+    public: published,
+    saved: published.filter(poem => readingList.has(poem.id)),
+    private: privatePoems
+  };
 
-  // Controls
-  const search = el("input", { class: "input", placeholder: "Search title or text..." });
+  const search = el("input", {
+    class: "input", type: "search", placeholder: "Title, theme or a line", value: query.q || ""
+  });
+  const scope = select(scopes);
+  const theme = select([]);
+  const sort = select(sorting);
+  const status = el("p", { class: "result-count", role: "status" });
+  const list = el("div", { class: "entry-list" });
+  let archiveHash;
 
-  const tagSelect = el("select", { class: "input" }, []);
-  const allTags = Array.from(new Set(poems.flatMap(p => (p.tags || [])))).sort();
+  if (scopes.some(([value]) => value === query.scope)) scope.value = query.scope;
+  if (sorting.some(([value]) => value === query.sort)) sort.value = query.sort;
 
-  tagSelect.appendChild(el("option", { value: "", text: "All tags" }));
-  allTags.forEach(t => tagSelect.appendChild(el("option", { value: t, text: t })));
+  const reset = el("button", {
+    class: "text-link", type: "button", text: "Clear search and theme",
+    onclick() {
+      search.value = "";
+      theme.value = "";
+      render();
+      search.focus();
+    }
+  });
 
-  // Small status row to show counts (helps debugging)
-  const countsRow = el("div", { class: "metaRow", style: "margin-top:8px" }, [
-    el("span", { class: "pill", text: `Submitted: ${userPoems.length}` }),
-    el("span", { class: "pill", text: `Built-in: ${seedPoems.length}` }),
-    el("span", { class: "pill", text: `Total: ${poems.length}` }),
-  ]);
+  const random = el("button", {
+    class: "btn", type: "button", text: "Surprise me",
+    onclick() {
+      const poem = published[Math.floor(Math.random() * published.length)];
+      if (poem) location.hash = poemHref(poem.id, { from: archiveHash });
+    }
+  });
+  function updateThemes(selected) {
+    const tags = [...new Set(sources[scope.value].flatMap(getPoemTags))].sort((a, b) => a.localeCompare(b));
+    const choices = [["", "All themes"], ...tags.map(tag => [tag, tag])];
+    theme.replaceChildren(...choices.map(([value, label]) => el("option", { value, text: label })));
+    theme.value = tags.includes(selected) ? selected : "";
+    theme.disabled = !tags.length;
+  }
 
-  bd.appendChild(el("div", { class:"grid", style:"grid-template-columns: 1fr 260px; align-items:end; gap:12px" }, [
-    el("div", {}, [
-      el("div", { class:"label", text:"Search" }),
-      search
-    ]),
-    el("div", {}, [
-      el("div", { class:"label", text:"Filter by tag" }),
-      tagSelect
-    ]),
-  ]));
+  function syncAddress() {
+    if (location.hash !== archiveHash) history.replaceState(null, "", archiveHash);
+  }
 
-  bd.appendChild(countsRow);
-  bd.appendChild(el("hr", { class:"sep" }));
+  function render(updateAddress = true) {
+    random.hidden = scope.value !== "public" || !published.length;
+    const queryText = search.value.trim();
+    const searchTerm = queryText.toLocaleLowerCase();
+    const params = new URLSearchParams();
+    if (scope.value !== "public") params.set("scope", scope.value);
+    if (scope.value !== "private" && queryText) params.set("q", queryText);
+    if (scope.value !== "private" && theme.value) params.set("tag", theme.value);
+    if (sort.value !== "new") params.set("sort", sort.value);
+    const filters = params.toString();
+    archiveHash = filters ? `#/library?${filters}` : "#/library";
+    if (updateAddress) syncAddress();
 
-  const list = el("div", { class:"list" }, []);
-  bd.appendChild(list);
-
-  function render() {
-    list.innerHTML = "";
-
-    const q = search.value.trim().toLowerCase();
-    const tag = tagSelect.value;
-
-    const filtered = poems.filter(p => {
-      const title = (p.title || "").toLowerCase();
-      const content = (p.content || "").toLowerCase();
-      const hit = !q || (title.includes(q) || content.includes(q));
-      const tags = p.tags || [];
-      const tagOk = !tag || tags.includes(tag);
-      return hit && tagOk;
+    const results = sources[scope.value].filter(poem => {
+      const tags = getPoemTags(poem);
+      return (!theme.value || tags.includes(theme.value)) &&
+        [poem.title, poem.content, poem.collection, ...tags].join(" ").toLocaleLowerCase().includes(searchTerm);
     });
+    if (sort.value === "az") results.sort((a, b) => a.title.localeCompare(b.title));
+    else if (sort.value === "old") results.sort((a, b) => compareNewest(b, a));
+    else results.sort(compareNewest);
 
-    filtered.forEach(p => {
-      const tags = p.tags || [];
-      list.appendChild(el("a", { class:"item", href:`#/poem?id=${encodeURIComponent(p.id)}` }, [
-        el("h3", { text: p.title || "Untitled" }),
-        el("div", { class:"metaRow" }, [
-          el("span", { class:"pill", text: p.date || "—" }),
-          ...tags.slice(0, 3).map(t => el("span", { class:"pill", text: t }))
-        ]),
-        el("p", { text: excerpt(p.content || "", 120) })
-      ]));
-    });
-
-    if (!filtered.length) {
-      list.appendChild(el("div", { class:"item" }, [
-        el("h3", { text: "No poems found" }),
-        el("p", { text: "Try another keyword or remove tag filtering. If Submitted shows 0, submit a poem in the Editor first." })
-      ]));
+    status.textContent = `${results.length} ${results.length === 1 ? "poem" : "poems"}`;
+    if (results.length) {
+      const context = { scope: scope.value === "private" ? "private" : undefined, from: archiveHash };
+      list.replaceChildren(...results.map(poem => poemEntry(poem, context)));
+    } else if (searchTerm || theme.value) {
+      const message = emptyState("No poems match these filters.");
+      message.append(reset);
+      list.replaceChildren(message);
+    } else {
+      list.replaceChildren(emptyState(...emptyMessages[scope.value]));
     }
   }
 
-  search.addEventListener("input", render);
-  tagSelect.addEventListener("change", render);
-  render();
+  scope.addEventListener("change", () => {
+    updateThemes(theme.value);
+    render();
+  });
+  search.addEventListener("input", () => render(false));
+  search.addEventListener("change", syncAddress);
+  theme.addEventListener("change", () => render());
+  sort.addEventListener("change", () => render());
+  updateThemes(query.tag);
+  render(false);
 
-  return wrap;
+  return el("section", { class: "page archive" }, [
+    el("header", { class: "page-header" }, [
+      el("h1", { class: "display-title", text: "The archive" }),
+      el("p", { class: "page-deck", text: "Find poems by title, theme or a line you remember." })
+    ]),
+    el("div", { class: "archive-controls", role: "group", "aria-label": "Archive filters" }, [
+      field("Search", search),
+      field("Browse", scope),
+      field("Theme", theme),
+      field("Sort by", sort)
+    ]),
+    el("div", { class: "results-bar" }, [status, random]),
+    list
+  ]);
 }
