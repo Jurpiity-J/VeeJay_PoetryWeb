@@ -1,4 +1,5 @@
 // /js/pages/editor.js
+import { exportPoem } from "../export.js";
 import { el, toast } from "../ui.js";
 import { loadDraft, saveDraft, addUserPoem } from "../store.js";
 
@@ -8,24 +9,24 @@ export default async function Editor() {
   // --- Inputs ---
   const titleInput = el("input", {
     class: "input",
-    placeholder: "Poem title…",
+    placeholder: "Poem title…", "aria-label":"Poem title",
     value: draft.title || ""
   });
 
   const tagsInput = el("input", {
     class: "input",
-    placeholder: "tags e.g. dark, mind, love",
+    placeholder: "tags e.g. dark, mind, love", "aria-label":"Tags",
     value: (draft.tags || "").toString()
   });
 
   // NEW: Collection / Chapter input
   const collectionInput = el("input", {
     class: "input",
-    placeholder: "Collection / Chapter e.g. Dark Mind, Love Notes, Zulu Reflections",
+    placeholder: "Collection / Chapter e.g. Dark Mind, Love Notes, Zulu Reflections", "aria-label":"Collection",
     value: draft.collection || ""
   });
 
-  const formatSelect = el("select", { class: "input", id: "formatSelect" }, []);
+  const formatSelect = el("select", { class: "input", id: "formatSelect", "aria-label":"Image format" }, []);
   [
     ["portrait", "Portrait 4:5 (1080×1350)"],
     ["square", "Square 1:1 (1080×1080)"],
@@ -34,7 +35,7 @@ export default async function Editor() {
 
   formatSelect.value = draft.format || "portrait";
 
-  const textArea = el("textarea", { class: "textarea", placeholder: "Write here…" }, []);
+  const textArea = el("textarea", { class: "textarea", placeholder: "Write here…", "aria-label":"Poem text" }, []);
   textArea.value = draft.content || "";
 
   // --- Preview elements ---
@@ -153,6 +154,7 @@ export default async function Editor() {
   });
 
   clearBtn.addEventListener("click", () => {
+    if (!confirm("Clear this draft?")) return;
     titleInput.value = "";
     tagsInput.value = "";
     collectionInput.value = ""; // NEW
@@ -165,29 +167,7 @@ export default async function Editor() {
   });
 
   exportBtn.addEventListener("click", async () => {
-    if (!window.html2canvas) return toast("Export tool not loaded.");
-
-    // Ensure correct format + font fitting before export
-    applyFormat();
-    syncDraft();
-    fitTextToFrame();
-
-    const canvas = await window.html2canvas(exportArea, {
-      backgroundColor: null,
-      scale: 2
-    });
-
-    const safeTitle = (titleInput.value || "draft")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
-    const link = document.createElement("a");
-    link.download = `${safeTitle || "draft"}-${formatSelect.value}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-
-    toast("Exported PNG.");
+    await exportPoem(titleInput.value || "Untitled", textArea.value, formatSelect.value);
   });
 
   // --- Call updates whenever text changes and before export ---
