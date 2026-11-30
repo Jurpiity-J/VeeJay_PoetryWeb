@@ -1,41 +1,17 @@
-import { el } from "../ui.js";
-
-export default async function Home() {
-  return el("section", { class: "grid" }, [
-    el("div", { class: "card" }, [
-      el("div", { class: "hd" }, [
-        el("div", { class: "pill", text: "Dark Theme • Poetry • Editor • Export" }),
-        el("h1", { class: "h1", text: "A cinematic space for your words." }),
-        el("p", { class: "sub", text: "Write. Store drafts. Build a library. Export poems as images for Instagram/Facebook. Deployed on GitHub Pages." }),
-      ]),
-      el("div", { class: "bd" }, [
-        el("hr", { class: "sep" }),
-        el("p", { class: "sub", text: "This is your “theme” foundation. We’ll upgrade it with categories, collections, password-free profiles, and a clean public layout." }),
-      ]),
-      el("div", { class: "ft" }, [
-        el("a", { class: "btn primary", href: "#/editor" , text: "Start Writing" }),
-        el("a", { class: "btn", href: "#/library", text: "View Library" }),
-      ])
-    ]),
-    el("div", { class: "card" }, [
-      el("div", { class: "hd" }, [
-        el("h2", { class: "poemTitle", text: "Theme Features (Phase 1)" }),
-        el("p", { class: "sub", text: "What you already get from this starter:" }),
-      ]),
-      el("div", { class: "bd" }, [
-        el("div", { class: "item" }, [
-          el("h3", { text: "Poetry Library + Search" }),
-          el("p", { text: "Browse poems, filter by tags, open a clean reading view." }),
-        ]),
-        el("div", { class: "item", style:"margin-top:12px" }, [
-          el("h3", { text: "Editor + Live Preview" }),
-          el("p", { text: "Write on the left, preview on the right. Save drafts locally." }),
-        ]),
-        el("div", { class: "item", style:"margin-top:12px" }, [
-          el("h3", { text: "Export as Image" }),
-          el("p", { text: "One click turns your poem card into a PNG (perfect for socials)." }),
-        ]),
-      ])
-    ])
-  ]);
+import { el, excerpt } from "../ui.js";
+import { poems } from "../poems.data.js";
+export default function Home(){
+ const featured=poems[0];
+ const link=(p)=>el("a",{class:"item",href:"#/poem?id="+encodeURIComponent(p.id)},[
+ el("div",{class:"pill",text:p.collection||"Poetry"}),el("h3",{text:p.title}),el("p",{text:excerpt(p.content,160)}),el("span",{class:"read-link",text:"Read poem →"})]);
+ return el("section",{class:"editorial"},[
+ el("div",{class:"edition",text:"VEEJAY / INDEPENDENT POETRY JOURNAL"}),
+ el("div",{class:"hero"},[
+ el("div",{class:"hero-copy"},[el("h1",{text:"Between the words."}),el("p",{class:"sub",text:"A home for poetry, reflection and the things left unsaid."}),el("a",{class:"btn primary",href:"#/library",text:"Explore the archive →"})]),
+ el("div",{class:"cover"},[el("span",{class:"edition",text:"FROM THE ARCHIVE"}),el("h2",{text:featured?featured.title:"A quiet beginning"}),el("p",{text:featured?excerpt(featured.content,220):"A space for words."}),el("a",{href:featured?"#/poem?id="+encodeURIComponent(featured.id):"#/library",text:"Continue reading →"})])]),
+ el("div",{class:"section-heading"},[el("h2",{text:"Selected poems"}),el("a",{href:"#/library",text:"View all →"})]),
+ el("div",{class:"list"},poems.slice(0,4).map(link)),
+ el("div",{class:"section-heading"},[el("h2",{text:"Find your own words."}),el("a",{href:"#/editor",text:"Open writing studio →"})]),
+ el("p",{class:"sub",text:"A private writing space. Drafts and saved poems stay in this browser."})
+ ]);
 }
