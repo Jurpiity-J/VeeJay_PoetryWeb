@@ -7,7 +7,7 @@ export function getAllPoems() {
   })();
 
   // user poems first (newest)
-  return [...user, ...seedPoems];
+  return seedPoems.filter(p=>p.content?.trim() && p.content.trim()!=="...");
 }
 
 export function normalizeCollectionName(name) {
