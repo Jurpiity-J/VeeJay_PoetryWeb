@@ -7,7 +7,7 @@ export default async function Library() {
   const wrap = el("section", { class: "card" }, [
     el("div", { class: "hd" }, [
       el("h2", { class: "poemTitle", text: "Library" }),
-      el("p", { class: "sub", text: "Your submitted poems (this device) + the built-in poems." }),
+      el("p", { class: "sub", text: "Explore the archive. Poems saved in your studio are visible only on this device." }),
     ]),
     el("div", { class: "bd" }, [])
   ]);
@@ -23,20 +23,16 @@ export default async function Library() {
   const poems = [...userPoems, ...seedPoems];
 
   // Controls
-  const search = el("input", { class: "input", placeholder: "Search title or text..." });
+  const search = el("input", { class: "input", placeholder: "Search title or text...", "aria-label":"Search poems" });
 
-  const tagSelect = el("select", { class: "input" }, []);
+  const tagSelect = el("select", { class: "input", "aria-label":"Filter by tag" }, []);
   const allTags = Array.from(new Set(poems.flatMap(p => (p.tags || [])))).sort();
 
   tagSelect.appendChild(el("option", { value: "", text: "All tags" }));
   allTags.forEach(t => tagSelect.appendChild(el("option", { value: t, text: t })));
 
   // Small status row to show counts (helps debugging)
-  const countsRow = el("div", { class: "metaRow", style: "margin-top:8px" }, [
-    el("span", { class: "pill", text: `Submitted: ${userPoems.length}` }),
-    el("span", { class: "pill", text: `Built-in: ${seedPoems.length}` }),
-    el("span", { class: "pill", text: `Total: ${poems.length}` }),
-  ]);
+  const countsRow = el("div", {class:"metaRow", "aria-live":"polite"});
 
   bd.appendChild(el("div", { class:"grid", style:"grid-template-columns: 1fr 260px; align-items:end; gap:12px" }, [
     el("div", {}, [
@@ -70,6 +66,7 @@ export default async function Library() {
       return hit && tagOk;
     });
 
+    countsRow.textContent = `${filtered.length} poems`;
     filtered.forEach(p => {
       const tags = p.tags || [];
       list.appendChild(el("a", { class:"item", href:`#/poem?id=${encodeURIComponent(p.id)}` }, [
@@ -85,7 +82,7 @@ export default async function Library() {
     if (!filtered.length) {
       list.appendChild(el("div", { class:"item" }, [
         el("h3", { text: "No poems found" }),
-        el("p", { text: "Try another keyword or remove tag filtering. If Submitted shows 0, submit a poem in the Editor first." })
+        el("p", { text: "Try another keyword or remove tag filtering." })
       ]));
     }
   }
