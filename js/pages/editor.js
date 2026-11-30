@@ -5,6 +5,7 @@ import { loadDraft, saveDraft, addUserPoem } from "../store.js";
 
 export default async function Editor() {
   const draft = loadDraft();
+  const status=el("p",{class:"studio-status","aria-live":"polite"});
 
   // --- Inputs ---
   const titleInput = el("input", {
@@ -88,40 +89,20 @@ export default async function Editor() {
       previewMeta.appendChild(el("span", { class: "pill", text: `Tags: ${tags.slice(0, 3).join(", ")}` }));
     }
 
-    saveDraft({
+    try { saveDraft({
       title: titleInput.value,
       tags: tagsInput.value,
       collection: collectionInput.value, // NEW
       content: textArea.value,
       format: formatSelect.value
-    });
+    }); status.textContent = "Saved on this device · "+(content.trim()?content.trim().split(/\s+/).length:0)+" words"; } catch {status.textContent="Draft could not be saved. Copy or download your work."; }
   }
 
   // Auto-fit font so it always fits the chosen frame
-  function fitTextToFrame() {
-    // The poemText element is the one we resize
-    const poemEl = previewText;
-
-    // Reset to a comfortable size first
-    poemEl.style.fontSize = "22px";
-
-    // Leave room for brand pill + title + meta + padding
-    const paddingAllowance = 260;
-    const maxLoops = 45;
-    let loops = 0;
-
-    // Shrink until it fits
-    while (poemEl.scrollHeight > (exportArea.clientHeight - paddingAllowance) && loops < maxLoops) {
-      const current = parseFloat(getComputedStyle(poemEl).fontSize);
-      const next = Math.max(12, current - 1);
-      poemEl.style.fontSize = next + "px";
-      loops++;
-      if (next === 12) break;
-    }
-  }
+  function fitTextToFrame() {}
 
   // --- Buttons ---
-  const submitBtn = el("button", { class: "btn primary", text: "Submit Poem" });
+  const submitBtn = el("button", { class: "btn primary", text: "Save private poem" });
   const exportBtn = el("button", { class: "btn primary", text: "Export Preview as Image" });
   const clearBtn = el("button", { class: "btn ghost", text: "Clear Draft" });
 
@@ -141,7 +122,7 @@ export default async function Editor() {
       .replace(/^-|-$/g, "")
       .slice(0, 40)}`;
 
-    addUserPoem({
+    try { addUserPoem({
       id,
       title,
       date: new Date().toISOString().slice(0, 10),
@@ -150,7 +131,7 @@ export default async function Editor() {
       content
     });
 
-    toast("Poem submitted to your Library.");
+    toast("Saved to your private library."); location.hash="#/library?scope=private"; } catch {toast("Unable to save poem. Download your draft instead.");}
   });
 
   clearBtn.addEventListener("click", () => {
@@ -197,8 +178,8 @@ export default async function Editor() {
   return el("section", { class: "grid" }, [
     el("div", { class: "card" }, [
       el("div", { class: "hd" }, [
-        el("h2", { class: "poemTitle", text: "Editor" }),
-        el("p", { class: "sub", text: "Draft saves automatically in your browser. Submit adds it to your Library (on this device)." })
+        el("h2", { class: "poemTitle", text: "Writing studio" }),
+        el("p", { class: "sub", text: "Your words remain in this browser. Download a text copy for safekeeping." })
       ]),
       el("div", { class: "bd" }, [
         el("div", { class: "label", text: "Title" }),
@@ -221,14 +202,15 @@ export default async function Editor() {
         el("div", { class: "label", text: "Poem" }),
         textArea
       ]),
-      el("div", { class: "ft" }, [ submitBtn, exportBtn, clearBtn ])
+      el("div", { class: "bd" }, [status]),
+      el("div", { class: "ft" }, [ submitBtn, exportBtn, clearBtn, el("button",{class:"btn",text:"Download text",onclick:()=>{const url=URL.createObjectURL(new Blob([titleInput.value+"\n\n"+textArea.value],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download="veejay-draft.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}) ])
     ]),
 
     el("div", { class: "card" }, [
       el("div", { class: "hd" }, [
         previewPill,
         el("h2", { class: "poemTitle", text: "Live Preview" }),
-        el("p", { class: "sub", text: "This frame is what gets exported (auto-fits text)." })
+        el("p", { class: "sub", text: "A reading preview. PNG export uses the selected image dimensions." })
       ]),
       el("div", { class: "bd" }, [ exportArea ])
     ])
